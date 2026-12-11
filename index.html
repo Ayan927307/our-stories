@@ -1,0 +1,1509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Our Story Calendar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Nunito:wght@400;600;800&family=Caveat:wght@600&display=swap">
+<!-- Firebase v10 Compat SDKs (App + Realtime Database) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+/* Cozy storybook palette: light & dark modes + partner accent tokens */
+:root {
+  color-scheme: light;
+  --bg: #e4ebe6;
+  --paper: #fffdfd;
+  --ink: #3f2d4a;
+  --soft: #756580;
+  --line: #d8cfdd;
+  --berry: #a93361;
+  --blush: #f8dbe3;
+  --butter: #fbe8ae;
+  --on-berry: #fff;
+  --sage: #4b7a69;
+  --sage-bg: #dceee6;
+  --on-sage: #fff;
+  --live: #2e9e5b;
+  --amber: #d98a16;
+  --offline: #c93b4b;
+  --display: 'Young Serif', Georgia, serif;
+  --body: 'Nunito', system-ui, -apple-system, sans-serif;
+  --hand: 'Caveat', cursive;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #201a2b;
+    --paper: #2c2439;
+    --ink: #f3e9f4;
+    --soft: #bcadc6;
+    --line: #493d59;
+    --berry: #f08bb0;
+    --blush: #4d2e46;
+    --butter: #554724;
+    --on-berry: #2b1020;
+    --sage: #88ccb4;
+    --sage-bg: #213c34;
+    --on-sage: #10241e;
+    --live: #4ade80;
+    --amber: #f5b942;
+    --offline: #f87171;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #201a2b;
+  --paper: #2c2439;
+  --ink: #f3e9f4;
+  --soft: #bcadc6;
+  --line: #493d59;
+  --berry: #f08bb0;
+  --blush: #4d2e46;
+  --butter: #554724;
+  --on-berry: #2b1020;
+  --sage: #88ccb4;
+  --sage-bg: #213c34;
+  --on-sage: #10241e;
+  --live: #4ade80;
+  --amber: #f5b942;
+  --offline: #f87171;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0;
+  padding: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 var(--body);
+  transition: background .2s ease, color .2s ease;
+}
+[hidden]:not([hidden=until-found i]) { display: none !important; }
+.wrap {
+  max-width: 1140px;
+  margin: auto;
+  padding-block: 20px 44px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(1.65rem, 4.8vw, 2.55rem); line-height: 1.15; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1.08rem; }
+.hand { font-family: var(--hand); font-size: 1.35rem; color: var(--berry); margin: 0; }
+
+/* Header & sync status */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 14px;
+}
+.head-left { display: grid; gap: 4px; }
+.sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  margin-top: 4px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .78rem;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+}
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .78rem;
+  font-weight: 800;
+  padding: 4px 11px;
+  border-radius: 999px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--soft);
+  flex: none;
+}
+.dot.live { background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 25%, transparent); }
+.dot.amber { background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 25%, transparent); }
+.dot.offline { background: var(--offline); box-shadow: 0 0 0 3px color-mix(in srgb, var(--offline) 25%, transparent); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: .74rem;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.badge.A { background: var(--blush); color: var(--berry); }
+.badge.B { background: var(--sage-bg); color: var(--sage); }
+
+/* Controls */
+button, select, input, textarea { font: inherit; color: inherit; }
+button {
+  cursor: pointer;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-weight: 600;
+  transition: transform .08s ease, background .15s ease, border-color .15s ease;
+}
+button:hover:not(:disabled) { border-color: var(--berry); }
+button:active:not(:disabled) { transform: scale(.98); }
+button:disabled { opacity: .4; cursor: default; }
+button.main { background: var(--berry); border-color: var(--berry); color: var(--on-berry); }
+button.main:hover:not(:disabled) { filter: brightness(1.06); }
+button.sm { padding: 4px 10px; font-size: .82rem; }
+button.icon-btn { padding: 7px 11px; line-height: 1.1; }
+:focus-visible { outline: 3px solid var(--berry); outline-offset: 2px; }
+select, input, textarea {
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  max-width: 100%;
+  width: 100%;
+}
+input[type="checkbox"], input[type="radio"] { width: auto; }
+select { width: auto; }
+
+/* Shared Fridge / Love Note Banner */
+.fridge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-left: 6px solid var(--berry);
+  border-radius: 18px;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 0 var(--line);
+}
+.fridge-body { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 220px; }
+.fridge-body svg { width: 38px; height: 38px; flex: none; }
+.fridge-text { min-width: 0; flex: 1; }
+.fridge-msg { font-family: var(--hand); font-size: 1.4rem; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.fridge-meta { font-size: .78rem; color: var(--soft); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
+
+/* Reminder Ribbon */
+#ribbon { display: grid; gap: 8px; margin-bottom: 16px; }
+.remind {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--butter);
+  border: 2px dashed var(--berry);
+  border-radius: 16px;
+  padding: 8px 14px;
+}
+.remind svg { width: 42px; height: 42px; flex: none; }
+button.remind { width: 100%; text-align: left; border-radius: 16px; font-weight: 400; }
+
+/* Main Grid */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  gap: 18px;
+  align-items: start;
+}
+.page {
+  background: var(--paper);
+  border-radius: 22px;
+  padding: 16px;
+  box-shadow: 0 6px 0 var(--line);
+  min-width: 0;
+}
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.bar .sp { flex: 1; }
+
+/* Calendar Month & Year */
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.dow { text-align: center; font-weight: 800; font-size: .75rem; color: var(--soft); padding-bottom: 2px; }
+.day {
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  min-height: 88px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  text-align: left;
+  overflow: hidden;
+  font-weight: 400;
+  background: var(--paper);
+}
+.day b { font-variant-numeric: tabular-nums; font-size: .85rem; display: flex; justify-content: space-between; align-items: center; }
+.day.has { background: var(--blush); }
+.day.today { border: 2.5px solid var(--berry); }
+.day.sel { outline: 3px solid var(--berry); outline-offset: 1px; }
+.tag {
+  font-size: .7rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 800;
+}
+.memo {
+  font-family: var(--hand);
+  font-size: .95rem;
+  line-height: 1.05;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.note-dots { display: inline-flex; gap: 2px; }
+.note-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.note-dot.A { background: var(--berry); }
+.note-dot.B { background: var(--sage); }
+.stk { display: flex; flex-wrap: wrap; gap: 1px; margin-top: auto; }
+.stk svg { width: 26px; height: 26px; }
+
+.year { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.mini {
+  border-radius: 14px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  font-size: .68rem;
+  text-align: center;
+  font-weight: 400;
+  align-content: start;
+}
+.mini strong { grid-column: 1 / -1; font-family: var(--display); font-weight: 400; font-size: .95rem; margin-bottom: 2px; }
+.mini i { font-style: normal; border-radius: 50%; }
+.mini i.has { background: var(--berry); color: var(--on-berry); }
+.mini i.st { background: var(--butter); }
+
+/* Sidebar */
+aside { display: grid; gap: 18px; min-width: 0; }
+.list { display: grid; gap: 8px; margin-top: 10px; }
+.item { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.item svg { width: 38px; height: 38px; flex: none; }
+.item > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.item small { display: block; color: var(--soft); font-size: .8rem; }
+.count { font-family: var(--hand); font-size: 1.25rem; color: var(--berry); white-space: nowrap; }
+
+.tin { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.tin button { border-radius: 14px; padding: 4px; aspect-ratio: 1; }
+.tin button[aria-pressed="true"] { background: var(--butter); border-color: var(--berry); transform: scale(1.04); }
+.tin svg { width: 100%; height: 100%; }
+.muted { color: var(--soft); font-size: .85rem; margin: 8px 0 0; }
+
+/* Activity Feed */
+.feed-btn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  text-align: left;
+  border-radius: 14px;
+  padding: 8px 10px;
+  width: 100%;
+  font-weight: 400;
+  font-size: .86rem;
+}
+.feed-btn span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.feed-time { font-size: .74rem; color: var(--soft); white-space: nowrap; margin-top: 2px; }
+
+/* Decorative seasonal banners */
+#deco, #foot { display: flex; align-items: center; justify-content: space-around; gap: 4px; }
+#deco { background: var(--blush); border-radius: 16px; padding: 6px 8px; margin-bottom: 10px; }
+#deco p { margin: 0; font-family: var(--hand); font-size: 1.35rem; text-align: center; line-height: 1.1; min-width: 0; }
+#deco svg, #foot svg { width: 46px; height: 46px; flex: none; transform: rotate(-8deg); filter: drop-shadow(0 2px 0 rgba(60, 30, 70, .18)); }
+#deco svg:nth-of-type(even), #foot svg:nth-child(even) { transform: rotate(9deg); }
+#foot { margin-top: 10px; }
+
+/* Day Moment Notes */
+.note-card {
+  background: var(--bg);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+}
+.note-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.love-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  font-size: .8rem;
+  border-radius: 999px;
+}
+.love-btn.loved { background: var(--blush); border-color: var(--berry); color: var(--berry); }
+.words { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: .94rem; }
+
+button.open {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  border-radius: 14px;
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+button.open svg { width: 38px; height: 38px; flex: none; }
+button.open span { min-width: 0; overflow-wrap: anywhere; flex: 1; }
+
+/* Dialogs & Modals */
+dialog {
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--berry);
+  border-radius: 22px;
+  width: min(480px, calc(100% - 24px));
+  max-height: 88vh;
+  overflow: auto;
+  padding: 20px;
+  box-shadow: 0 18px 40px rgba(25, 14, 34, .35);
+}
+dialog::backdrop { background: rgba(30, 18, 38, .58); backdrop-filter: blur(2px); }
+form { display: grid; gap: 11px; margin: 0; }
+label { display: grid; gap: 4px; font-weight: 800; font-size: .85rem; }
+label.row, .checks label { display: flex; gap: 7px; align-items: center; font-weight: 700; }
+.checks { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg);
+  border: 2px dashed var(--berry);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.code-val { font-family: var(--display); font-size: 1.35rem; letter-spacing: .06em; color: var(--berry); }
+.inline-row { display: flex; gap: 8px; align-items: center; }
+
+/* Toast */
+#toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 18px;
+  border-radius: 999px;
+  max-width: 92%;
+  z-index: 40;
+  font-weight: 700;
+  font-size: .9rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+
+/* Responsive */
+@media (max-width: 880px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .page { padding: 11px; }
+  .month { gap: 3px; }
+  .day { min-height: 64px; padding: 3px; border-radius: 8px; }
+  .tag { font-size: 0; height: 5px; border-radius: 3px; background: var(--berry); }
+  .stk svg { width: 18px; height: 18px; }
+  #deco svg, #foot svg { width: 32px; height: 32px; }
+  #deco svg:nth-of-type(n+3) { display: none; }
+  .memo { font-size: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="head-left">
+      <p class="hand" id="together">A little book of our days</p>
+      <h1 id="title">Our Story Calendar</h1>
+      <div class="sync-row">
+        <span class="pill" id="syncPill"><span class="dot amber" id="syncDot"></span><span id="syncText">Connecting…</span></span>
+        <span class="pill" id="partnerPill" hidden></span>
+        <button class="pill-btn" id="roomBtn" title="Share or switch shared room">🔑 <span id="roomCodeBadge">—</span></button>
+        <button class="pill-btn" id="whoamiBtn" title="Click to switch between Partner A and Partner B"></button>
+      </div>
+    </div>
+    <div class="bar" style="margin:0">
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme" title="Toggle theme">🌙</button>
+      <button id="names">Our names</button>
+      <button id="export">Export .ics</button>
+      <button class="main" id="add">Add special date</button>
+    </div>
+  </header>
+
+  <!-- Pinned Fridge Love Note Banner -->
+  <section class="fridge" id="fridgeBox" aria-label="Shared fridge love note">
+    <div class="fridge-body">
+      <span id="fridgeArt"></span>
+      <div class="fridge-text">
+        <p class="fridge-msg" id="fridgeMsg">Pin a little note on the fridge for your partner…</p>
+        <div class="fridge-meta" id="fridgeMeta"></div>
+      </div>
+    </div>
+    <button class="sm" id="editFridgeBtn">Leave a note</button>
+  </section>
+
+  <!-- Reminder Ribbon -->
+  <div id="ribbon" aria-live="polite"></div>
+
+  <div class="grid">
+    <main class="page">
+      <div class="bar">
+        <button id="prev" aria-label="Previous">&lsaquo;</button>
+        <select id="mSel" aria-label="Month"></select>
+        <select id="ySel" aria-label="Year"></select>
+        <button id="next" aria-label="Next">&rsaquo;</button>
+        <span class="sp"></span>
+        <button id="today">Today</button>
+        <button id="view">Year view</button>
+      </div>
+      <div id="deco" aria-hidden="true"></div>
+      <div id="cal"></div>
+      <div id="foot" aria-hidden="true"></div>
+      <p class="muted">Tap any day to read memories, leave notes, or react with ❤️. Pick a sticker to decorate days live.</p>
+    </main>
+
+    <aside>
+      <section class="page">
+        <h2>Sticker tin</h2>
+        <p class="muted" id="hint">Pick a sticker, then tap days to stick it. Tap again to peel it off. Both of you see stickers live!</p>
+        <div class="tin" id="tin"></div>
+      </section>
+
+      <section class="page">
+        <h2 id="dayTitle">Chosen day</h2>
+        <div class="list" id="dayList"></div>
+      </section>
+
+      <section class="page">
+        <h2>Recent updates</h2>
+        <div class="list" id="feed"></div>
+      </section>
+
+      <section class="page">
+        <h2>Coming up</h2>
+        <div class="list" id="soon"></div>
+      </section>
+
+      <section class="page">
+        <h2>Our moments</h2>
+        <div class="list" id="moments"></div>
+      </section>
+
+      <section class="page">
+        <h2>Our special dates</h2>
+        <div class="list" id="mine"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<!-- Share / Switch Room Modal -->
+<dialog id="roomDlg">
+  <div style="display:grid;gap:13px">
+    <h3>Share / Switch Room</h3>
+    <p class="muted" style="margin:0">Send this invite link or room code to your partner so both devices sync the exact same calendar in real time.</p>
+    <div class="code-box">
+      <div>
+        <small class="muted" style="display:block;margin:0">Current room code</small>
+        <span class="code-val" id="shareCodeVal">—</span>
+      </div>
+      <button type="button" class="sm" id="copyCodeBtn">Copy code</button>
+    </div>
+    <button type="button" class="main" id="copyLinkBtn">Copy invite link</button>
+
+    <hr style="border:none;border-top:1.5px solid var(--line);margin:2px 0">
+    <form id="joinForm">
+      <label>Join partner's room code
+        <div class="inline-row">
+          <input id="joinCodeInput" maxlength="16" placeholder="e.g. STORY-7K4" style="text-transform:uppercase;font-weight:800;letter-spacing:.05em">
+          <button type="submit" class="sm">Join</button>
+        </div>
+      </label>
+    </form>
+
+    <div class="actions" style="justify-content:space-between;margin-top:4px">
+      <button type="button" id="newRoomBtn">Create brand new room</button>
+      <button type="button" class="main" id="roomCloseBtn">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Fridge Love Note Modal -->
+<dialog id="fridgeDlg">
+  <form id="fridgeForm">
+    <h3>Pinned fridge note</h3>
+    <label>Leave a sweet note for your partner
+      <textarea id="fridgeInput" rows="3" maxlength="160" placeholder="Don't forget our dinner at 8! ❤️"></textarea>
+    </label>
+    <div class="actions">
+      <button type="button" id="fridgeClear">Clear note</button>
+      <button type="button" id="fridgeCancel">Cancel</button>
+      <button class="main">Pin to fridge</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Add / Edit Special Date Modal -->
+<dialog id="dlg">
+  <form id="form">
+    <h3 id="dlgTitle">Add special date</h3>
+    <label>What is it?<input id="fTitle" maxlength="60" required placeholder="Our anniversary"></label>
+    <label>Date<input id="fDate" type="date" min="1940-01-01" max="2100-12-31" required></label>
+    <label class="row"><input id="fYearly" type="checkbox"> Repeats every year</label>
+    <label>Remind us before</label>
+    <div class="checks" id="fRemind"></div>
+    <label>Sticker<select id="fSticker"></select></label>
+    <label>Little note<textarea id="fNote" rows="2" maxlength="240" placeholder="Gift idea, place to book…"></textarea></label>
+    <div class="actions">
+      <button type="button" id="fDel">Delete</button>
+      <button type="button" id="fCancel">Cancel</button>
+      <button class="main">Save date</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Couple Names & Settings Modal -->
+<dialog id="nameDlg">
+  <form id="nameForm">
+    <h3>Our names &amp; settings</h3>
+    <label>Partner A's name<input id="nA" maxlength="24" placeholder="Partner A"></label>
+    <label>Partner B's name<input id="nB" maxlength="24" placeholder="Partner B"></label>
+    <label>Together since<input id="nSince" type="date" min="1940-01-01"></label>
+    <label class="row"><input id="nHol" type="checkbox"> Show Valentine's Day, Christmas and New Year</label>
+    <div class="actions">
+      <button type="button" id="nCancel">Cancel</button>
+      <button class="main">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Collaborative Day Moment Modal -->
+<dialog id="memDlg">
+  <div style="display:grid;gap:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 id="memTitle"></h3>
+      <button type="button" class="sm" id="memAdd">+ Special date</button>
+    </div>
+    <div class="list" id="memEvents" style="margin:0"></div>
+    <div id="memStickers"></div>
+    <div style="display:grid;gap:8px">
+      <strong style="font-size:.9rem">Our moments on this day</strong>
+      <div class="list" id="memNotes" style="margin:0"></div>
+    </div>
+    <form id="memForm">
+      <label id="memInputLbl">Add a moment
+        <textarea id="memText" rows="3" maxlength="500" placeholder="Where we went, what made us laugh, what we want to remember…"></textarea>
+      </label>
+      <div class="actions">
+        <button type="button" id="memClose">Close</button>
+        <button class="main" id="memSaveBtn">Post moment</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+
+<script>
+/* ============================================================================
+   FIREBASE REALTIME DATABASE CONFIGURATION
+   Connected to your live Firebase Realtime Database for real-time 2-person sync.
+   ============================================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAKe-GDfM9rL_uPB9JvRT6HNY9nnJPnqDQ",
+  authDomain: "personal-f3944.firebaseapp.com",
+  databaseURL: "https://personal-f3944-default-rtdb.firebaseio.com",
+  projectId: "personal-f3944",
+  storageBucket: "personal-f3944.firebasestorage.app",
+  messagingSenderId: "79332058772",
+  appId: "1:79332058772:web:8f19430e22ee817896f681",
+  measurementId: "G-54110FWPD3"
+};
+
+/* ================= HELPERS ================= */
+const $ = id => document.getElementById(id);
+const FIRST = 2021, LAST = 2031;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const P = n => String(n).padStart(2, '0');
+const MON = 'January February March April May June July August September October November December'.split(' ');
+const iso = (y, m, d) => y + '-' + P(m + 1) + '-' + P(d);
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return { y, m: m - 1, d }; };
+const num = s => { const p = parse(s); return Date.UTC(p.y, p.m, p.d) / 864e5; };
+const dim = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+const nice = s => { const p = parse(s); return p.d + ' ' + MON[p.m] + ' ' + p.y; };
+const nowIso = () => { const n = new Date(); return iso(n.getFullYear(), n.getMonth(), n.getDate()); };
+const relTime = ts => {
+  if (!ts) return '';
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (sec < 45) return 'just now';
+  if (sec < 3600) return Math.floor(sec / 60) + 'm ago';
+  if (sec < 86400) return Math.floor(sec / 3600) + 'h ago';
+  return Math.floor(sec / 86400) + 'd ago';
+};
+const genCode = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = 'STORY-';
+  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+};
+const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16);
+
+/* ================= ORIGINAL 18 STORYBOOK STICKERS ================= */
+const O = 'stroke="#4a3050" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+const face = (x, y) => `<g fill="#4a3050"><circle cx="${x - 5}" cy="${y}" r="1.5"/><circle cx="${x + 5}" cy="${y}" r="1.5"/></g><path d="M${x - 2} ${y + 3}q2 2 4 0" fill="none" ${O}/><g fill="#f28ba8"><circle cx="${x - 8}" cy="${y + 3}" r="2"/><circle cx="${x + 8}" cy="${y + 3}" r="2"/></g>`;
+const heart = (x, y, s, c) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 8C-14-2-8-12 0-5C8-12 14-2 0 8Z" fill="${c}" ${O}/>`;
+const ART = {
+  heart: ['Heart', heart(24, 25, 2, '#ef6f92') + face(24, 22)],
+  teacups: ['Tea for two', `<g fill="#9fd0c7" ${O}><path d="M5 24h17v7a8.500 8.500 0 0 1-17 0z"/><path d="M26 24h17v7a8.500 8.500 0 0 1-17 0z" fill="#f7c9a8"/></g><path d="M13 19q-3-3 0-6M35 19q-3-3 0-6" fill="none" ${O}/>${heart(24, 12, .6, '#ef6f92')}<path d="M4 42h40" ${O}/>`],
+  cottage: ['Mushroom cottage', `<path d="M13 24h22v17H13z" fill="#fff0d2" ${O}/><path d="M4 26C6 2 42 2 44 26Z" fill="#e5616f" ${O}/><g fill="#fff"><circle cx="15" cy="17" r="3"/><circle cx="29" cy="12" r="3.500"/><circle cx="36" cy="21" r="2.500"/></g><path d="M20 41v-7a4 4 0 0 1 8 0v7z" fill="#9a6a52" ${O}/>`],
+  cat: ['Sleepy cat', `<path d="M9 22l2-15 10 8h6l10-8 2 15c5 22-35 22-30 0z" fill="#f6b86b" ${O}/><path d="M14 25q3 2 6 0M28 25q3 2 6 0M22 31q2 2 4 0" fill="none" ${O}/>`],
+  bunny: ['Bunny', `<g fill="#e9dcef" ${O}><ellipse cx="17" cy="13" rx="5" ry="11"/><ellipse cx="31" cy="13" rx="5" ry="11"/><circle cx="24" cy="30" r="14"/></g>${face(24, 28)}`],
+  moon: ['Goodnight moon', `<path d="M30 5C8 6 2 34 22 42c9 3 18-1 22-9C23 37 15 17 30 5Z" fill="#ffd866" ${O}/><path d="M36 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff3b0" ${O}/>`],
+  cake: ['Cake', `<path d="M8 24h32v18H8z" fill="#f9b8c8" ${O}/><path d="M8 24h32v6q-4 5-8 0-4 5-8 0-4 5-8 0-4 5-8 0z" fill="#fff" ${O}/><path d="M24 23v-9" ${O}/><path d="M24 4q6 7 0 9-6-2 0-9z" fill="#ffb443" ${O}/>`],
+  gift: ['Gift', `<path d="M8 20h32v22H8z" fill="#8fb8e8" ${O}/><path d="M5 15h38v8H5z" fill="#a9cbf0" ${O}/><path d="M21 15h6v27h-6z" fill="#ffd866" ${O}/><path d="M24 15C10 14 13 2 24 15c11-13 14-1 0 0z" fill="#ffd866" ${O}/>`],
+  letter: ['Love letter', `<path d="M5 12h38v27H5z" fill="#fff6e4" ${O}/><path d="M5 12l19 16 19-16" fill="none" ${O}/>${heart(24, 29, .8, '#ef6f92')}`],
+  flower: ['Daisy', `<g fill="#fff" ${O}>${[0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="24" cy="12" rx="6" ry="10" transform="rotate(${a} 24 24)"/>`).join('')}</g><circle cx="24" cy="24" r="9" fill="#ffcf3f" ${O}/>`],
+  book: ['Storybook', `<path d="M4 12q10-5 20 2 10-7 20-2v27q-10-4-20 2-10-6-20-2z" fill="#fff6e4" ${O}/><path d="M24 14v27M9 20h9M9 26h9M30 20h9" ${O}/>${heart(34, 30, .6, '#ef6f92')}`],
+  sun: ['Sunny day', `<path d="M24 3v7M24 38v7M3 24h7M38 24h7M9 9l5 5M34 34l5 5M39 9l-5 5M14 34l-5 5" fill="none" ${O}/><circle cx="24" cy="24" r="12" fill="#ffd866" ${O}/>${face(24, 22)}`],
+  snow: ['Snow friend', `<g fill="#fff" ${O}><circle cx="24" cy="34" r="11"/><circle cx="24" cy="17" r="9"/></g><path d="M16 24h16v5H16z" fill="#e5616f" ${O}/>${face(24, 15)}`],
+  rain: ['Under one umbrella', `<path d="M5 24C7 3 41 3 43 24q-6-5-12 0-7-5-14 0-6-5-12 0z" fill="#b9a3e3" ${O}/><path d="M24 24v15q0 5-6 3" fill="none" ${O}/>`],
+  berry: ['Strawberry', `<path d="M8 17c0-9 32-9 32 0 0 10-10 25-16 27C18 42 8 27 8 17Z" fill="#ee5d74" ${O}/><path d="M13 12l11 5 11-5-7-1-4-6-4 6z" fill="#8cc474" ${O}/>${face(24, 27)}`],
+  leaf: ['Autumn leaf', `<path d="M10 38C2 14 22 4 42 7c1 21-11 37-32 31Z" fill="#f0a04b" ${O}/><path d="M6 43l27-27M18 31V20M24 25h11" fill="none" ${O}/>`],
+  balloon: ['Balloons', `<path d="M16 27q2 9 8 17M32 29q-2 8-8 15" fill="none" ${O}/><ellipse cx="16" cy="16" rx="10" ry="12" fill="#ef6f92" ${O}/><ellipse cx="32" cy="18" rx="10" ry="12" fill="#8fb8e8" ${O}/>`],
+  plane: ['Trip', `<path d="M4 22l40-16-12 36-8-13z" fill="#bfe3f2" ${O}/><path d="M24 29l20-23M8 40q6 0 10-6" fill="none" ${O}/>`]
+};
+const art = k => `<svg viewBox="0 0 48 48" aria-hidden="true">${(ART[k] || ART.heart)[1]}</svg>`;
+
+const HOL = [
+  { id: 'h-val', title: "Valentine's Day", date: '2021-02-14', sticker: 'letter' },
+  { id: 'h-xmas', title: 'Christmas', date: '2021-12-25', sticker: 'gift' },
+  { id: 'h-ny', title: "New Year's Day", date: '2021-01-01', sticker: 'moon' }
+].map(h => ({ ...h, yearly: true, remind: [7], note: '', built: true }));
+
+const LEADS = [[30, '1 month'], [14, '2 weeks'], [7, '1 week'], [3, '3 days'], [1, '1 day']];
+const SEASON = [
+  ['snow', 'teacups', 'Blankets and warm cups'],
+  ['heart', 'letter', 'Write me something sweet'],
+  ['flower', 'bunny', 'Little blooms, new plans'],
+  ['rain', 'book', 'One umbrella, one story'],
+  ['sun', 'berry', 'Picnic days together'],
+  ['rain', 'cat', 'Rainy days, cozy naps'],
+  ['rain', 'teacups', 'Chai and slow evenings'],
+  ['balloon', 'plane', 'Where shall we wander?'],
+  ['leaf', 'book', 'A new chapter of us'],
+  ['leaf', 'cottage', 'Come home, stay a while'],
+  ['moon', 'leaf', 'Long talks, soft nights'],
+  ['snow', 'gift', 'Twinkly days with you']
+];
+
+/* ================= STATE ================= */
+const isFirebaseConfigured = Boolean(
+  FIREBASE_CONFIG &&
+  FIREBASE_CONFIG.databaseURL &&
+  !String(FIREBASE_CONFIG.databaseURL).includes('PASTE_YOUR') &&
+  typeof firebase !== 'undefined'
+);
+
+let rtdb = null;
+let bc = null;
+let roomCode = null;
+let myRole = localStorage.getItem('our-story-role') === 'B' ? 'B' : 'A';
+let events = {}, days = {}, activities = [], presence = {};
+let settings = { a: '', b: '', since: '', hol: true, fridgeNote: '', fridgeBy: '', fridgeAt: 0 };
+let today = nowIso(), vy, vm, sel = today, yearView = false, active = null, editing = null;
+let activeRefs = [];
+let lastNotifiedActId = null, initialFeedLoaded = false;
+
+function jump(s) {
+  const p = parse(s);
+  if (p.y < FIRST) { vy = FIRST; vm = 0; }
+  else if (p.y > LAST) { vy = LAST; vm = 11; }
+  else { vy = p.y; vm = p.m; }
+}
+jump(today);
+
+const roleName = r => (r === 'B' ? (settings.b || 'Partner B') : (settings.a || 'Partner A'));
+const otherRole = () => (myRole === 'A' ? 'B' : 'A');
+const badgeHtml = r => `<span class="badge ${r === 'B' ? 'B' : 'A'}">${esc(roleName(r))}</span>`;
+
+const all = () => Object.values(events).concat(settings.hol ? HOL : []);
+function occurs(e, y) {
+  const p = parse(e.date);
+  if (!e.yearly) return p.y === y ? e.date : null;
+  return y < p.y ? null : iso(y, p.m, Math.min(p.d, dim(y, p.m)));
+}
+const on = s => all().filter(e => occurs(e, parse(s).y) === s);
+function nextOf(e) {
+  const t = parse(today).y, p = parse(e.date);
+  if (!e.yearly) return e.date >= today ? e.date : null;
+  for (let y = Math.max(t, p.y); y <= Math.max(t, p.y) + 1; y++) {
+    const o = occurs(e, y);
+    if (o >= today) return o;
+  }
+  return null;
+}
+const upcoming = () => all().map(e => ({ e, when: nextOf(e) })).filter(x => x.when).map(x => ({ ...x, left: num(x.when) - num(today) })).sort((a, b) => a.left - b.left);
+const away = n => n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'in ' + n + ' days';
+const dayNotes = s => {
+  const nObj = days[s]?.notes;
+  if (!nObj || typeof nObj !== 'object') return [];
+  return Object.values(nObj).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+};
+const memoDays = () => Object.keys(days).filter(d => dayNotes(d).length > 0).sort().reverse();
+
+/* ================= TOAST & CLIPBOARD ================= */
+let tt;
+function toast(m) {
+  $('toast').textContent = m;
+  $('toast').hidden = false;
+  clearTimeout(tt);
+  tt = setTimeout(() => $('toast').hidden = true, 4000);
+}
+function copyText(text, label) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    toast(label + ' copied!');
+  } catch (_) {
+    toast('Could not copy automatically.');
+  }
+  document.body.removeChild(ta);
+}
+
+/* ================= THEME TOGGLE ================= */
+let currentTheme = localStorage.getItem('our-story-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+function applyTheme(t) {
+  currentTheme = t;
+  localStorage.setItem('our-story-theme', t);
+  document.documentElement.setAttribute('data-theme', t);
+  $('themeBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+}
+applyTheme(currentTheme);
+$('themeBtn').onclick = () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+
+/* ================= SYNC ENGINE (FIREBASE RTDB + LOCAL FALLBACK) ================= */
+function setSyncStatus(state, text) {
+  $('syncDot').className = 'dot ' + state; // 'live' | 'amber' | 'offline'
+  $('syncText').textContent = text;
+}
+
+function localKey(code) { return 'our-story-room-' + code; }
+
+function saveLocalState() {
+  try {
+    const payload = { settings, events, days, activities, presence };
+    localStorage.setItem(localKey(roomCode), JSON.stringify(payload));
+    if (bc) bc.postMessage({ type: 'sync', payload });
+  } catch (_) {}
+}
+
+function loadLocalState(code) {
+  try {
+    const raw = localStorage.getItem(localKey(code));
+    if (raw) {
+      const p = JSON.parse(raw);
+      settings = Object.assign({ a: '', b: '', since: '', hol: true, fridgeNote: '', fridgeBy: '', fridgeAt: 0 }, p.settings || {});
+      events = p.events || {};
+      days = p.days || {};
+      activities = Array.isArray(p.activities) ? p.activities : [];
+      presence = p.presence || {};
+      return;
+    }
+  } catch (_) {}
+  settings = { a: '', b: '', since: '', hol: true, fridgeNote: '', fridgeBy: '', fridgeAt: 0 };
+  events = {};
+  days = {};
+  activities = [];
+  presence = {};
+}
+
+function detachRoom() {
+  activeRefs.forEach(([ref, fn]) => { try { ref.off('value', fn); } catch (_) {} });
+  activeRefs = [];
+  if (bc) { try { bc.close(); } catch (_) {} bc = null; }
+}
+
+function watchRef(ref, cb) {
+  const handler = snap => cb(snap.val());
+  ref.on('value', handler);
+  activeRefs.push([ref, handler]);
+}
+
+function updateUrlHash() {
+  if (!roomCode) return;
+  const target = '#room=' + encodeURIComponent(roomCode);
+  if (window.location.hash !== target) {
+    try { history.replaceState(null, '', target); } catch (_) { window.location.hash = target; }
+  }
+}
+
+function bindPresence() {
+  if (!rtdb || !roomCode) return;
+  const connRef = rtdb.ref('.info/connected');
+  const myPresRef = rtdb.ref(`rooms/${roomCode}/presence/${myRole}`);
+  const onConn = snap => {
+    const connected = snap.val();
+    if (connected) {
+      setSyncStatus('live', 'Live synced');
+      myPresRef.onDisconnect().set({ online: false, lastSeen: firebase.database.ServerValue.TIMESTAMP });
+      myPresRef.set({ online: true, lastSeen: firebase.database.ServerValue.TIMESTAMP });
+    } else {
+      setSyncStatus('offline', 'Offline (reconnecting…)');
+    }
+  };
+  connRef.on('value', onConn);
+  activeRefs.push([connRef, onConn]);
+}
+
+function connectRoom(code) {
+  detachRoom();
+  roomCode = cleanCode(code) || genCode();
+  localStorage.setItem('our-story-last-room', roomCode);
+  updateUrlHash();
+  $('roomCodeBadge').textContent = roomCode;
+  initialFeedLoaded = false;
+  lastNotifiedActId = null;
+
+  if (rtdb) {
+    setSyncStatus('live', 'Live synced');
+
+    watchRef(rtdb.ref(`rooms/${roomCode}/settings`), val => {
+      settings = Object.assign({ a: '', b: '', since: '', hol: true, fridgeNote: '', fridgeBy: '', fridgeAt: 0 }, val || {});
+      render();
+    });
+
+    watchRef(rtdb.ref(`rooms/${roomCode}/dates`), val => {
+      events = val || {};
+      render();
+    });
+
+    watchRef(rtdb.ref(`rooms/${roomCode}/days`), val => {
+      days = val || {};
+      render();
+      if ($('memDlg').open) renderMomentModal(sel);
+    });
+
+    watchRef(rtdb.ref(`rooms/${roomCode}/activity`), val => {
+      const list = val ? Object.values(val).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 20) : [];
+      activities = list;
+      if (initialFeedLoaded && list.length > 0) {
+        const top = list[0];
+        if (top.id !== lastNotifiedActId && top.by !== myRole) {
+          lastNotifiedActId = top.id;
+          toast(`${roleName(top.by)} ${top.text}`);
+        }
+      } else if (list.length > 0) {
+        lastNotifiedActId = list[0].id;
+      }
+      initialFeedLoaded = true;
+      render();
+    });
+
+    watchRef(rtdb.ref(`rooms/${roomCode}/presence`), val => {
+      presence = val || {};
+      render();
+    });
+
+    bindPresence();
+  } else {
+    // Graceful localStorage + BroadcastChannel fallback
+    loadLocalState(roomCode);
+    presence[myRole] = { online: true, lastSeen: Date.now() };
+    setSyncStatus('amber', 'Local Preview (paste Firebase config to sync across devices)');
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('our-story-' + roomCode);
+      bc.onmessage = e => {
+        if (e.data?.type === 'sync' && e.data.payload) {
+          const p = e.data.payload;
+          settings = Object.assign({ a: '', b: '', since: '', hol: true, fridgeNote: '', fridgeBy: '', fridgeAt: 0 }, p.settings || {});
+          events = p.events || {};
+          days = p.days || {};
+          activities = Array.isArray(p.activities) ? p.activities : [];
+          presence = p.presence || {};
+          render();
+          if ($('memDlg').open) renderMomentModal(sel);
+        }
+      };
+    }
+    render();
+  }
+}
+
+/* ================= WRITE HELPERS ================= */
+function logActivity(text, date = sel) {
+  const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const entry = { id, text, date, by: myRole, ts: Date.now() };
+  if (rtdb) {
+    rtdb.ref(`rooms/${roomCode}/activity/${id}`).set(entry).catch(err => console.error(err));
+  } else {
+    activities = [entry, ...activities].slice(0, 20);
+    saveLocalState();
+    render();
+  }
+}
+
+function saveSettings(partial) {
+  settings = { ...settings, ...partial };
+  render();
+  if (rtdb) {
+    rtdb.ref(`rooms/${roomCode}/settings`).update(partial).catch(() => toast("Couldn't save settings."));
+  } else {
+    saveLocalState();
+  }
+}
+
+function saveDate(id, val) {
+  if (val) events[id] = val; else delete events[id];
+  render();
+  if (rtdb) {
+    const ref = rtdb.ref(`rooms/${roomCode}/dates/${id}`);
+    (val ? ref.set(val) : ref.remove()).catch(() => toast("Couldn't save date."));
+  } else {
+    saveLocalState();
+  }
+}
+
+function saveDayStickers(s, stickers) {
+  if (!days[s]) days[s] = {};
+  if (stickers.length) days[s].stickers = stickers;
+  else delete days[s].stickers;
+  if (!days[s].stickers && !days[s].notes) delete days[s];
+  render();
+  if ($('memDlg').open) renderMomentModal(sel);
+  if (rtdb) {
+    const ref = rtdb.ref(`rooms/${roomCode}/days/${s}/stickers`);
+    (stickers.length ? ref.set(stickers) : ref.remove()).catch(() => toast("Couldn't save sticker."));
+  } else {
+    saveLocalState();
+  }
+}
+
+function saveDayNote(s, noteId, noteObj) {
+  if (!days[s]) days[s] = {};
+  if (!days[s].notes) days[s].notes = {};
+  if (noteObj) days[s].notes[noteId] = noteObj;
+  else delete days[s].notes[noteId];
+  if (days[s].notes && !Object.keys(days[s].notes).length) delete days[s].notes;
+  if (!days[s].stickers && !days[s].notes) delete days[s];
+  render();
+  if ($('memDlg').open) renderMomentModal(sel);
+  if (rtdb) {
+    const ref = rtdb.ref(`rooms/${roomCode}/days/${s}/notes/${noteId}`);
+    (noteObj ? ref.set(noteObj) : ref.remove()).catch(() => toast("Couldn't save moment."));
+  } else {
+    saveLocalState();
+  }
+}
+
+/* ================= RENDERING ================= */
+function row(e, sub, right) {
+  const who = !e.built && e.by ? ` · ${badgeHtml(e.by)}` : '';
+  return `<div class="item">${art(e.sticker)}<div><strong>${esc(e.title)}</strong><small>${esc(sub)}${who}</small></div>${right || ''}${e.built ? '' : `<button class="sm" data-edit="${esc(e.id)}">Edit</button>`}</div>`;
+}
+
+function memRow(d, label) {
+  const notes = dayNotes(d);
+  const latest = notes[notes.length - 1];
+  const preview = latest ? latest.text : '';
+  const countTxt = notes.length > 1 ? ` (${notes.length} notes)` : '';
+  return `<button class="open" data-mem="${esc(d)}">${art(days[d]?.stickers?.[0] || 'book')}<span><strong>${esc(label || nice(d))}${countTxt}</strong><br><small style="color:var(--soft)">${esc(preview.length > 64 ? preview.slice(0, 64) + '…' : preview)}</small></span></button>`;
+}
+
+function renderMomentModal(d) {
+  $('memTitle').textContent = nice(d);
+  $('memInputLbl').firstChild.textContent = `Add a moment as ${roleName(myRole)}`;
+  const evs = on(d);
+  $('memEvents').innerHTML = evs.map(e => row(e, e.note || (e.yearly ? 'Every year' : 'One time'))).join('');
+  const st = days[d]?.stickers || [];
+  $('memStickers').innerHTML = st.length
+    ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${st.map(k => `<button type="button" class="sm" data-peel-modal="${esc(k)}" title="Tap to peel off" style="display:inline-flex;align-items:center;gap:4px">${art(k).replace('<svg ', '<svg style="width:22px;height:22px" ')} &times;</button>`).join('')}</div>`
+    : '';
+
+  const notes = dayNotes(d);
+  $('memNotes').innerHTML = notes.length
+    ? notes.map(n => {
+        const hearts = n.hearts || {};
+        const loved = Boolean(hearts[myRole]);
+        const count = (hearts.A ? 1 : 0) + (hearts.B ? 1 : 0);
+        const isMine = n.by === myRole;
+        return `<div class="note-card">
+          <div class="note-head">
+            ${badgeHtml(n.by)}
+            <small class="muted" style="margin:0">${relTime(n.ts)}</small>
+          </div>
+          <p class="words">${esc(n.text)}</p>
+          <div class="note-actions">
+            <button type="button" class="love-btn${loved ? ' loved' : ''}" data-love="${esc(n.id)}">${loved ? '❤️' : '🤍'} ${count || 'Love'}</button>
+            ${isMine ? `<button type="button" class="sm" data-del-note="${esc(n.id)}">Delete</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')
+    : '<p class="muted" style="margin:0">No moments written yet. Leave a memory for your partner!</p>';
+}
+
+function openMoment(d) {
+  sel = d;
+  $('memText').value = '';
+  render();
+  renderMomentModal(d);
+  $('memDlg').showModal();
+}
+
+function render() {
+  const a = settings.a, b = settings.b;
+  $('title').textContent = a && b ? a + ' & ' + b + "'s Story" : 'Our Story Calendar';
+  const since = settings.since && settings.since <= today ? num(today) - num(settings.since) : null;
+  $('together').textContent = since === null ? 'A little book of our days' : 'Together for ' + since.toLocaleString() + ' days';
+
+  // Who am I toggle pill
+  $('whoamiBtn').innerHTML = `Who am I? ${badgeHtml(myRole)}`;
+
+  // Partner presence indicator
+  const oRole = otherRole();
+  const oPres = presence?.[oRole];
+  if (oPres) {
+    $('partnerPill').hidden = false;
+    const isOnline = Boolean(oPres.online);
+    $('partnerPill').innerHTML = `<span class="dot ${isOnline ? 'live' : ''}"></span>${esc(roleName(oRole))}: ${isOnline ? 'Online now' : 'Last seen ' + relTime(oPres.lastSeen)}`;
+  } else {
+    $('partnerPill').hidden = true;
+  }
+
+  // Pinned Fridge Love Note
+  $('fridgeArt').innerHTML = art('letter');
+  if (settings.fridgeNote) {
+    $('fridgeMsg').textContent = `“${settings.fridgeNote}”`;
+    $('fridgeMeta').innerHTML = `Pinned by ${badgeHtml(settings.fridgeBy || 'A')} <span>· ${relTime(settings.fridgeAt)}</span>`;
+  } else {
+    $('fridgeMsg').textContent = 'Pin a little note on the fridge for your partner…';
+    $('fridgeMeta').innerHTML = '<span>Tap “Leave a note” to write a sweet message</span>';
+  }
+
+  // Reminder Ribbon
+  const up = upcoming();
+  const due = up.filter(x => x.left === 0 || x.left <= Math.max(0, ...(x.e.remind || [])));
+  const t = parse(today);
+  const past = memoDays().filter(d => { const p = parse(d); return p.y < t.y && p.m === t.m && p.d === t.d; });
+  $('ribbon').innerHTML =
+    past.map(d => {
+      const n = t.y - parse(d).y;
+      return `<button class="remind" data-mem="${esc(d)}">${art('book')}<span><strong>Remember this? ${n} year${n > 1 ? 's' : ''} ago today</strong><br><small>Tap to read your moments</small></span></button>`;
+    }).join('') +
+    due.map(x => `<button class="remind" data-mem="${x.when}">${art(x.e.sticker)}<div><strong>${esc(x.e.title)}</strong> ${x.left === 0 ? 'is today!' : 'is ' + away(x.left)}<br><small>${nice(x.when)}${x.e.note ? ' · ' + esc(x.e.note) : ''}</small></div></button>`).join('');
+
+  // Seasonal banners
+  const [s1, s2, line] = SEASON[vm];
+  $('deco').innerHTML = yearView
+    ? art('heart') + art('book') + `<p>${vy}, our year</p>` + art('cottage') + art('moon')
+    : art(s1) + art('heart') + `<p>${line}</p>` + art(s2) + art('flower');
+  $('foot').innerHTML = ['cottage', 'bunny', s1, 'teacups', s2, 'cat', 'balloon'].map(art).join('');
+
+  // Calendar grid
+  $('mSel').value = vm;
+  $('ySel').value = vy;
+  $('mSel').hidden = yearView;
+  $('view').textContent = yearView ? 'Month view' : 'Year view';
+  $('prev').disabled = yearView ? vy <= FIRST : (vy === FIRST && vm === 0);
+  $('next').disabled = yearView ? vy >= LAST : (vy === LAST && vm === 11);
+  const first = m => (new Date(Date.UTC(vy, m, 1)).getUTCDay() + 6) % 7;
+  let h = '';
+  if (yearView) {
+    h = '<div class="year">';
+    for (let m = 0; m < 12; m++) {
+      h += `<button class="mini" data-month="${m}"><strong>${MON[m]}</strong>${'<i></i>'.repeat(first(m))}`;
+      for (let d = 1; d <= dim(vy, m); d++) {
+        const s = iso(vy, m, d);
+        h += `<i class="${on(s).length ? 'has' : (days[s]?.stickers?.length || dayNotes(s).length) ? 'st' : ''}">${d}</i>`;
+      }
+      h += '</button>';
+    }
+  } else {
+    h = '<div class="month">' + 'Mon Tue Wed Thu Fri Sat Sun'.split(' ').map(d => `<div class="dow">${d}</div>`).join('') + '<span></span>'.repeat(first(vm));
+    for (let d = 1; d <= dim(vy, vm); d++) {
+      const s = iso(vy, vm, d), ev = on(s), st = days[s]?.stickers || [], notes = dayNotes(s);
+      const pics = ev.map(e => e.sticker).concat(st).slice(0, 4);
+      const hasA = notes.some(n => n.by === 'A');
+      const hasB = notes.some(n => n.by === 'B');
+      const dots = (hasA || hasB) ? `<span class="note-dots">${hasA ? '<i class="note-dot A"></i>' : ''}${hasB ? '<i class="note-dot B"></i>' : ''}</span>` : '';
+      const latestMemo = notes.length ? notes[notes.length - 1].text : '';
+      h += `<button class="day${ev.length ? ' has' : ''}${s === today ? ' today' : ''}${s === sel ? ' sel' : ''}" data-day="${s}" aria-label="${esc(nice(s) + (ev.length ? ', ' + ev.map(e => e.title).join(', ') : '') + (notes.length ? ', ' + notes.length + ' moment(s)' : ''))}"><b><span>${d}</span>${dots}</b>${ev.slice(0, 2).map(e => `<span class="tag">${esc(e.title)}</span>`).join('')}${latestMemo ? `<span class="memo">${esc(latestMemo)}</span>` : ''}<span class="stk">${pics.map(art).join('')}</span></button>`;
+    }
+  }
+  $('cal').innerHTML = h + '</div>';
+
+  // Chosen day sidebar
+  $('dayTitle').textContent = nice(sel);
+  const st = days[sel]?.stickers || [];
+  const selNotes = dayNotes(sel);
+  $('dayList').innerHTML =
+    on(sel).map(e => row(e, e.note || (e.yearly ? 'Every year' : 'One time'))).join('') +
+    st.map(k => `<div class="item">${art(k)}<div>${esc(ART[k]?.[0] || 'Sticker')}</div><button class="sm" data-peel="${esc(k)}">Peel off</button></div>`).join('') +
+    (selNotes.length ? memRow(sel, `${selNotes.length} moment${selNotes.length > 1 ? 's' : ''}`) : '') +
+    `<button data-mem="${sel}">${selNotes.length ? 'Read or add moments' : 'Write a moment'}</button><button data-addon="1">Add a date on this day</button>`;
+
+  // Recent updates feed
+  $('feed').innerHTML = activities.slice(0, 7).map(a =>
+    `<button class="feed-btn" data-jump="${esc(a.date || today)}"><span>${badgeHtml(a.by)} ${esc(a.text)}</span><span class="feed-time">${relTime(a.ts)}</span></button>`
+  ).join('') || '<p class="muted">Updates from both of you will appear here live.</p>';
+
+  // Coming up
+  $('soon').innerHTML = up.slice(0, 5).map(x => row({ ...x.e, built: true }, nice(x.when), `<span class="count">${away(x.left)}</span>`)).join('') || '<p class="muted">Nothing coming up. Add a birthday or anniversary.</p>';
+
+  // Our moments
+  $('moments').innerHTML = memoDays().slice(0, 8).map(d => memRow(d)).join('') || '<p class="muted">Tap any day on the calendar and write what happened. Both of you can add notes!</p>';
+
+  // Our special dates
+  const mine = Object.values(events).sort((a, b) => a.date.localeCompare(b.date));
+  $('mine').innerHTML = mine.map(e => row(e, nice(e.date) + (e.yearly ? ', every year' : ''))).join('') || '<p class="muted">Your anniversary, birthdays and first-time memories will live here.</p>';
+
+  document.querySelectorAll('#tin button').forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.k === active));
+}
+
+/* ================= STICKER TOGGLE ================= */
+function toggleSticker(s, k) {
+  const cur = days[s]?.stickers || [];
+  if (!cur.includes(k) && cur.length >= 4) {
+    toast('That day is full (max 4 stickers). Peel one off first.');
+    return;
+  }
+  const adding = !cur.includes(k);
+  const nx = adding ? [...cur, k] : cur.filter(x => x !== k);
+  saveDayStickers(s, nx);
+  if (adding) logActivity(`stuck a ${ART[k]?.[0] || 'sticker'} on ${nice(s)}`, s);
+}
+
+/* ================= SPECIAL DATE FORM ================= */
+function openForm(e, date) {
+  editing = e ? e.id : null;
+  $('dlgTitle').textContent = e ? 'Edit special date' : 'Add special date';
+  $('fTitle').value = e ? e.title : '';
+  $('fDate').value = e ? e.date : date;
+  $('fYearly').checked = e ? e.yearly : true;
+  const r = e ? e.remind || [] : [7, 1];
+  document.querySelectorAll('#fRemind input').forEach(c => c.checked = r.includes(+c.value));
+  $('fSticker').value = e ? e.sticker : 'heart';
+  $('fNote').value = e ? e.note : '';
+  $('fDel').hidden = !e;
+  $('fDel').textContent = 'Delete';
+  $('dlg').showModal();
+}
+
+/* ================= ICS EXPORT ================= */
+function ics() {
+  const clean = s => String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  const fold = l => { const c = [...l], out = []; for (let i = 0; i < c.length; i += 18) out.push(c.slice(i, i + 18).join('')); return out.join('\r\n '); };
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Our Story Calendar//EN'];
+  const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+  all().filter(e => e.yearly || e.date >= today).forEach(e => {
+    L.push('BEGIN:VEVENT', 'UID:' + e.id + '@our-story', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + e.date.replace(/-/g, ''), fold('SUMMARY:' + clean(e.title)));
+    if (e.note) L.push(fold('DESCRIPTION:' + clean(e.note)));
+    if (e.yearly) L.push('RRULE:FREQ=YEARLY');
+    [...(e.remind || []), 0].forEach(n => L.push('BEGIN:VALARM', 'ACTION:DISPLAY', fold('DESCRIPTION:' + clean(e.title)), 'TRIGGER:' + (n ? '-PT' + (n * 24 - 9) + 'H' : 'PT9H'), 'END:VALARM'));
+    L.push('END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.join('\r\n') + '\r\n';
+}
+
+/* ================= STATIC UI SETUP ================= */
+MON.forEach((m, i) => $('mSel').add(new Option(m, i)));
+for (let y = FIRST; y <= LAST; y++) $('ySel').add(new Option(y, y));
+for (const k in ART) {
+  $('fSticker').add(new Option(ART[k][0], k));
+  $('tin').insertAdjacentHTML('beforeend', `<button data-k="${k}" title="${ART[k][0]}" aria-label="${ART[k][0]} sticker">${art(k)}</button>`);
+}
+$('fRemind').innerHTML = LEADS.map(([n, t]) => `<label><input type="checkbox" id="r${n}" value="${n}">${t}</label>`).join('');
+
+/* ================= EVENT LISTENERS ================= */
+$('mSel').onchange = e => { vm = +e.target.value; render(); };
+$('ySel').onchange = e => { vy = +e.target.value; render(); };
+function step(d) {
+  if (yearView) vy += d;
+  else { vm += d; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } }
+  render();
+}
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('today').onclick = () => { today = nowIso(); sel = today; jump(today); yearView = false; render(); };
+$('view').onclick = () => { yearView = !yearView; render(); };
+
+// Quick Who Am I toggle
+$('whoamiBtn').onclick = () => {
+  myRole = myRole === 'A' ? 'B' : 'A';
+  localStorage.setItem('our-story-role', myRole);
+  if (rtdb && roomCode) {
+    connectRoom(roomCode);
+  } else {
+    render();
+  }
+  toast('Now posting as ' + roleName(myRole));
+};
+
+// Share / Switch Room modal
+$('roomBtn').onclick = () => {
+  $('shareCodeVal').textContent = roomCode || '—';
+  $('joinCodeInput').value = '';
+  $('roomDlg').showModal();
+};
+$('roomCloseBtn').onclick = () => $('roomDlg').close();
+$('copyCodeBtn').onclick = () => copyText(roomCode || '', 'Room code');
+$('copyLinkBtn').onclick = () => {
+  const url = window.location.href.split('#')[0] + '#room=' + encodeURIComponent(roomCode || '');
+  copyText(url, 'Invite link');
+};
+$('joinForm').onsubmit = e => {
+  e.preventDefault();
+  const code = cleanCode($('joinCodeInput').value);
+  if (!code) { toast('Enter a room code to join.'); return; }
+  $('roomDlg').close();
+  connectRoom(code);
+  toast('Switched to room ' + code);
+};
+$('newRoomBtn').onclick = () => {
+  const code = genCode();
+  $('roomDlg').close();
+  connectRoom(code);
+  toast('Created new room ' + code);
+};
+
+// Fridge Note modal
+$('editFridgeBtn').onclick = () => {
+  $('fridgeInput').value = settings.fridgeNote || '';
+  $('fridgeDlg').showModal();
+};
+$('fridgeCancel').onclick = () => $('fridgeDlg').close();
+$('fridgeClear').onclick = () => {
+  saveSettings({ fridgeNote: '', fridgeBy: '', fridgeAt: 0 });
+  $('fridgeDlg').close();
+  toast('Fridge note cleared');
+};
+$('fridgeForm').onsubmit = e => {
+  e.preventDefault();
+  const text = $('fridgeInput').value.trim();
+  if (!text) {
+    saveSettings({ fridgeNote: '', fridgeBy: '', fridgeAt: 0 });
+  } else {
+    saveSettings({ fridgeNote: text, fridgeBy: myRole, fridgeAt: Date.now() });
+    logActivity('pinned a new fridge note', today);
+  }
+  $('fridgeDlg').close();
+  toast('Pinned to fridge!');
+};
+
+// Sticker tin & Calendar
+$('tin').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  active = active === b.dataset.k ? null : b.dataset.k;
+  if (active) toast(ART[active][0] + ' picked. Tap a day to stick it.');
+  render();
+};
+$('cal').onclick = e => {
+  const m = e.target.closest('[data-month]');
+  if (m) { vm = +m.dataset.month; yearView = false; render(); return; }
+  const d = e.target.closest('[data-day]');
+  if (!d) return;
+  sel = d.dataset.day;
+  if (active) { toggleSticker(sel, active); render(); }
+  else openMoment(sel);
+};
+
+document.querySelector('aside').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.mem) openMoment(b.dataset.mem);
+  else if (b.dataset.edit) openForm(events[b.dataset.edit]);
+  else if (b.dataset.peel) toggleSticker(sel, b.dataset.peel);
+  else if (b.dataset.addon) openForm(null, sel);
+  else if (b.dataset.jump) {
+    const dt = b.dataset.jump;
+    if (dt && dt.includes('-')) {
+      const p = parse(dt);
+      if (p.y >= FIRST && p.y <= LAST) { jump(dt); yearView = false; }
+      openMoment(dt);
+    }
+  }
+};
+
+$('ribbon').onclick = e => {
+  const b = e.target.closest('[data-mem]');
+  if (!b) return;
+  const p = parse(b.dataset.mem);
+  if (p.y >= FIRST && p.y <= LAST) { jump(b.dataset.mem); yearView = false; }
+  openMoment(b.dataset.mem);
+};
+
+// Collaborative Day Moment modal
+$('memDlg').onclick = e => {
+  const peel = e.target.closest('[data-peel-modal]');
+  if (peel) { toggleSticker(sel, peel.dataset.peelModal); return; }
+
+  const editEv = e.target.closest('[data-edit]');
+  if (editEv) { $('memDlg').close(); openForm(events[editEv.dataset.edit]); return; }
+
+  const love = e.target.closest('[data-love]');
+  if (love) {
+    const noteId = love.dataset.love;
+    const note = days[sel]?.notes?.[noteId];
+    if (!note) return;
+    const hearts = { ...(note.hearts || {}) };
+    hearts[myRole] = !hearts[myRole];
+    saveDayNote(sel, noteId, { ...note, hearts });
+    return;
+  }
+
+  const delN = e.target.closest('[data-del-note]');
+  if (delN) {
+    saveDayNote(sel, delN.dataset.delNote, null);
+    toast('Moment removed');
+  }
+};
+$('memClose').onclick = () => $('memDlg').close();
+$('memAdd').onclick = () => { $('memDlg').close(); openForm(null, sel); };
+$('memForm').onsubmit = e => {
+  e.preventDefault();
+  const text = $('memText').value.trim();
+  if (!text) return;
+  const noteId = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  saveDayNote(sel, noteId, {
+    id: noteId,
+    text,
+    by: myRole,
+    ts: Date.now(),
+    hearts: { A: false, B: false }
+  });
+  logActivity(`wrote a moment on ${nice(sel)}`, sel);
+  $('memText').value = '';
+  toast('Moment posted!');
+};
+
+// Special Date modal
+$('add').onclick = () => openForm(null, sel);
+$('fCancel').onclick = () => $('dlg').close();
+$('fDel').onclick = () => {
+  if ($('fDel').textContent === 'Delete') { $('fDel').textContent = 'Tap again to delete'; return; }
+  const old = events[editing];
+  saveDate(editing, null);
+  if (old) logActivity(`removed "${old.title}"`, old.date);
+  $('dlg').close();
+  toast('Date deleted');
+};
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const title = $('fTitle').value.trim(), date = $('fDate').value;
+  if (!title || !date) return;
+  const id = editing || 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const ev = {
+    id,
+    title,
+    date,
+    yearly: $('fYearly').checked,
+    remind: [...document.querySelectorAll('#fRemind input:checked')].map(c => +c.value),
+    sticker: $('fSticker').value,
+    note: $('fNote').value.trim(),
+    by: myRole
+  };
+  saveDate(id, ev);
+  logActivity(`${editing ? 'updated' : 'added'} "${title}"`, date);
+  sel = occurs({ date, yearly: ev.yearly }, vy) || date;
+  if (parse(sel).y >= FIRST && parse(sel).y <= LAST) jump(sel);
+  $('dlg').close();
+  toast('Saved ' + title);
+};
+
+// Couple names modal
+$('names').onclick = () => {
+  $('nA').value = settings.a;
+  $('nB').value = settings.b;
+  $('nSince').value = settings.since;
+  $('nHol').checked = settings.hol;
+  $('nameDlg').showModal();
+};
+$('nCancel').onclick = () => $('nameDlg').close();
+$('nameForm').onsubmit = e => {
+  e.preventDefault();
+  saveSettings({
+    a: $('nA').value.trim(),
+    b: $('nB').value.trim(),
+    since: $('nSince').value,
+    hol: $('nHol').checked
+  });
+  $('nameDlg').close();
+  toast('Settings saved');
+};
+
+// Export .ics
+$('export').onclick = () => {
+  if (!all().length) { toast('Add a special date first.'); return; }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ics()], { type: 'text/calendar' }));
+    a.download = 'our-special-dates.ics';
+    a.click();
+    toast('Open the file on your phone to add the reminders.');
+  } catch (_) {
+    toast("Couldn't save the file here. Try again in a browser.");
+  }
+};
+
+// Refresh relative timestamps & today rollover
+setInterval(() => {
+  const t = nowIso();
+  if (t !== today) today = t;
+  render();
+}, 60000);
+
+/* ================= BOOT ================= */
+if (isFirebaseConfigured) {
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    rtdb = firebase.database();
+  } catch (err) {
+    console.error('Firebase init failed, falling back to local preview:', err);
+    rtdb = null;
+  }
+}
+
+const hashMatch = window.location.hash.match(/room=([A-Za-z0-9-]+)/);
+const initialRoom = (hashMatch && hashMatch[1])
+  ? cleanCode(hashMatch[1])
+  : (localStorage.getItem('our-story-last-room') || genCode());
+
+connectRoom(initialRoom);
+</script>
+</body>
+</html>
